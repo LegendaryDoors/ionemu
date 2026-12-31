@@ -75,6 +75,7 @@ Settings Settings::load() {
     st.showTitles = s.value("view/show_titles", false).toBool();
     st.coverTemplates = s.value("covers/templates").toStringList();
     st.coverIndexUrl = s.value("covers/index_url", QString()).toString();
+    st.playDamaged = s.value("launcher/play_damaged").toStringList();
     st.welcomeShown = s.value("launcher/welcome_shown", s.value("General/welcome_shown", false)).toBool();
     st.checkUpdates = s.value("updates/check_on_start", true).toBool();
     st.skippedVersion = s.value("updates/skipped_version").toString();
@@ -113,6 +114,7 @@ void Settings::save() const {
     s.setValue("view/show_titles", showTitles);
     s.setValue("covers/templates", coverTemplates);
     s.setValue("covers/index_url", coverIndexUrl);
+    s.setValue("launcher/play_damaged", playDamaged);
     s.setValue("launcher/welcome_shown", welcomeShown);
     s.setValue("updates/check_on_start", checkUpdates);
     s.setValue("updates/skipped_version", skippedVersion);

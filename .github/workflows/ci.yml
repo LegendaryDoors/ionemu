@@ -61,6 +61,18 @@ jobs:
       - name: Test
         shell: bash
         run: ctest --test-dir build/ioncore --output-on-failure --timeout 300
+      - name: Run the launcher (offscreen, on the synthetic disc the tests leave behind)
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          crt() { objdump -p "$1" | sed -n 's/.*DLL Name: //p' | grep -i -o -E '^(msvcrt|ucrtbase|api-ms-win-crt)' | sort -u; }
+          test "$(crt build/frontend/ionemu.exe)" = "$(crt "$(dirname "$(command -v windeployqt)")/Qt6Core.dll")"   # one C runtime: memory passes between the two
+          disc="$(cygpath -m "$PWD/build/ioncore/disc_test/library")"
+          timeout 60 build/frontend/ionemu.exe --grab-dialog welcome --grab welcome.png --grab-after 1500
+          timeout 60 build/frontend/ionemu.exe --add-folder "$disc" --grab library.png --grab-after 5000
+          timeout 60 build/frontend/ionemu.exe "$disc/Test Disc.cue" --grab game.png --grab-after 4000
+          test -s welcome.png && test -s library.png && test -s game.png
       - name: Deploy the Qt runtime next to the executable
         shell: bash
         run: windeployqt --release --no-translations build/frontend/ionemu.exe

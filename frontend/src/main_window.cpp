@@ -65,7 +65,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     connect(m_emu, &EmuThread::started, this, &MainWindow::onEmuStarted);
     connect(m_emu, &EmuThread::failed, this, &MainWindow::onEmuFailed);
-    connect(m_emu, &EmuThread::finished, this, &MainWindow::onEmuFinished);
+    connect(m_emu, &EmuThread::finished, this, [this] {
+        onEmuFinished();
+        if (m_batch && !m_emu->isRunning() && !m_emuFailed) close();
+    });
     connect(m_emu, &EmuThread::message, this, [this](const QString &t) { statusBar()->showMessage(t, 4000); });
     connect(m_emu, &EmuThread::stats, this, [this](double fps, const QString &audio, int moving) {
         m_fpsLabel->setText(QString("%1 fps").arg(fps, 0, 'f', 0));
@@ -87,7 +90,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     updateEmptyState();
     updateActions();
     if (!m_settings.discFolders.isEmpty()) rescan();
-    else if (!m_settings.welcomeShown) QTimer::singleShot(0, this, &MainWindow::showWelcome);
+    else if (!m_settings.welcomeShown) QTimer::singleShot(0, this, [this] { if (!m_discStarted && m_settings.discFolders.isEmpty()) showWelcome(); });   // not over a disc or folder from the command line
     // The daily update check, a few seconds after the window is up so it never delays the start.
     if (m_settings.checkUpdates) {
         const QDateTime last = QDateTime::fromString(m_settings.lastUpdateCheck, Qt::ISODate);
@@ -763,7 +766,7 @@ void MainWindow::openDiscFile() {
 void MainWindow::startSelected(int entry) {
     const GameEntry *g = m_model->entryAt(m_grid->currentIndex().row());
     if (!g) return;
-    if (g->damaged && offerRepair(*g, entry)) return;
+    if (g->damaged && !m_settings.playDamaged.contains(g->sha1) && offerRepair(*g, entry)) return;
     startDisc(g->path, entry);
 }
 
@@ -777,15 +780,22 @@ bool MainWindow::offerRepair(const GameEntry &g, int entry) {
     box.setText(QString("<b>%1</b> was dumped with read errors.").arg(g.title.toHtmlEscaped()));
     box.setInformativeText(QString("It can usually be repaired from its own duplicate blocks and your other discs (%1 in your library). "
                                    "The repaired copy goes next to the original, which is left untouched.\n\n"
-                                   "Played as it is, it may glitch where the damage is.").arg(donors));
+                                   "Play anyway starts it as it is, which may glitch where the damage is, and does not ask again. "
+                                   "Repair Damaged Disc stays in the right-click menu.").arg(donors));
     QPushButton *repair = box.addButton("Repair...", QMessageBox::AcceptRole);
     QPushButton *play = box.addButton("Play anyway", QMessageBox::ActionRole);
     box.addButton(QMessageBox::Cancel);
     box.setDefaultButton(repair);
     box.exec();
     if (box.clickedButton() == repair) { repairDisc(g, entry); return true; }
-    if (box.clickedButton() == play) return false;
+    if (box.clickedButton() == play) playDamaged(g, entry);
     return true;
+}
+
+void MainWindow::playDamaged(const GameEntry &g, int entry) {
+    const GameEntry disc = g;                      // g may live in the model, which a rescan changes
+    if (!disc.sha1.isEmpty() && !m_settings.playDamaged.contains(disc.sha1)) { m_settings.playDamaged << disc.sha1; m_settings.save(); }
+    startDisc(disc.path, entry);
 }
 
 namespace {
@@ -820,7 +830,7 @@ void MainWindow::repairDisc(const GameEntry &g, int entryAfter) {
         for (const std::string &n : r.notes) notes += "\n" + QString::fromStdString(n);
         if (!r.ok) {
             QMessageBox::critical(this, "Repair failed", QString::fromStdString(r.error) + notes);
-        } else if (r.repaired == r.damaged) {
+        } else if (!r.output.empty() && r.repaired == r.damaged) {
             QMessageBox::information(this, "Disc repaired",
                 QString("All %1 damaged sector%2 replaced.%3\n\nThe repaired copy is\n%4\n\nThe original is kept but hidden from the list.")
                     .arg(r.damaged).arg(r.damaged == 1 ? " was" : "s were").arg(notes).arg(QString::fromStdString(r.output)));
@@ -830,13 +840,14 @@ void MainWindow::repairDisc(const GameEntry &g, int entryAfter) {
         } else {
             QMessageBox box(this);
             box.setIcon(QMessageBox::Information);
-            box.setWindowTitle("Partly repaired");
-            box.setText(QString("%1 of %2 damaged sectors could be replaced.").arg(r.repaired).arg(r.damaged));
-            box.setInformativeText("The rest have no matching block on your discs; another iON disc may hold one. Add it to a disc folder and repair again." + notes);
+            box.setWindowTitle(r.repaired ? "Partly repaired" : "Not repaired");
+            box.setText(r.repaired ? QString("%1 of %2 damaged sectors could be replaced.").arg(r.repaired).arg(r.damaged)
+                                   : QString("The damaged sectors could not be replaced."));
+            box.setInformativeText(QString("%1 no matching block on your discs; another iON disc may hold one. Add it to a disc folder and repair again.").arg(r.repaired ? "The rest have" : "There is") + notes);
             QPushButton *play = box.addButton("Play the original anyway", QMessageBox::AcceptRole);
             box.addButton(QMessageBox::Close);
             box.exec();
-            if (box.clickedButton() == play) startDisc(g.path, entryAfter);
+            if (box.clickedButton() == play) playDamaged(g, entryAfter);
         }
         w->deleteLater();
     });
@@ -853,6 +864,8 @@ void MainWindow::startFromEntryDialog() {
 
 void MainWindow::startDisc(const QString &path, int entry) {
     if (gameRunning()) { m_emu->stopAndWait(); onEmuFinished(); }
+    m_discStarted = true;
+    m_emuFailed = false;
     m_menuPause = false;
     m_autoPaused = false;
     m_actPause->setChecked(false);
@@ -878,7 +891,9 @@ void MainWindow::onEmuStarted(const QString &title) {
 }
 
 void MainWindow::onEmuFailed(const QString &error) {
+    m_emuFailed = true;                            // the dialog runs an event loop: finished() arrives while it is open
     QMessageBox::critical(this, "Cannot start", error);
+    if (m_batch) { close(); QCoreApplication::exit(1); }
 }
 
 void MainWindow::onEmuFinished() {

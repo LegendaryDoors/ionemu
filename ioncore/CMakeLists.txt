@@ -56,6 +56,9 @@ endif()
 # disc, never part of the repository; set it with -DIONCORE_TEST_EXTRACT=...) and skip when it is absent.
 # Golden runs: tests/golden.py.
 enable_testing()
+add_executable(ioncore_disc_test tests/disc_test.cpp)   # writes its own synthetic discs: always runs
+target_link_libraries(ioncore_disc_test PRIVATE ioncore)
+add_test(NAME synthetic_discs COMMAND ioncore_disc_test "${CMAKE_CURRENT_BINARY_DIR}/disc_test")
 add_executable(ioncore_instance_test tests/instance_test.cpp)
 target_link_libraries(ioncore_instance_test PRIVATE ioncore)
 set(IONCORE_TEST_EXTRACT "" CACHE PATH "Blue's Room disc (image or extracted directory) used by the tests")

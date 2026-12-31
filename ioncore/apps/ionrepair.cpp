@@ -11,6 +11,7 @@ int main(int argc, char **argv) {
     const ion::RepairReport r = ion::repair_disc(argv[1], donors, argv[2]);
     for (auto &n : r.notes) printf("%s\n", n.c_str());
     if (!r.ok) { fprintf(stderr, "failed: %s\n", r.error.c_str()); return 2; }
+    if (r.output.empty()) { printf("damaged sectors: %d, repaired: 0; no copy written\n", r.damaged); return r.damaged ? 3 : 0; }
     printf("damaged sectors: %d, repaired: %d\noutput: %s\nSHA-1 after: %s (%s)\n", r.damaged, r.repaired, r.output.c_str(), r.sha1_after.c_str(),
            r.title_after.empty() ? "unknown title" : r.title_after.c_str());
     return r.damaged == r.repaired ? 0 : 3;

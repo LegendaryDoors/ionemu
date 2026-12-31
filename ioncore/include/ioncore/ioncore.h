@@ -166,7 +166,7 @@ struct RepairReport {
     std::string error;
     int damaged = 0, repaired = 0;                 // damaged sectors found / replaced
     std::vector<std::string> notes;                // one line per damaged sector, plus ignored donors
-    std::string output;                            // the repaired .cue or image to open
+    std::string output;                            // the repaired .cue or image to open ("" if nothing could be replaced: no copy is written)
     std::string sha1_after, title_after;           // identification of the result ("" if still unknown)
 };
 RepairReport repair_disc(const std::string &path, const std::vector<std::string> &donors, const std::string &out_dir);

@@ -7,8 +7,8 @@ namespace app {
 inline constexpr const char *kName = "iONemu";                       // decided 2026-09-26; repo "ionemu"
 inline constexpr const char *kTagline = "a Hasbro iON emulator";     // shown with the name for searchability
 inline constexpr const char *kId = "ionemu";                         // folder and file names
-inline constexpr const char *kVersion = "0.1.0";
-inline constexpr const char *kReleaseDate = "2026-10-28";                 // when kVersion was released (the update dialog shows how far behind a user is)
+inline constexpr const char *kVersion = "0.1.1";
+inline constexpr const char *kReleaseDate = "2026-12-30";                 // when kVersion was released (the update dialog shows how far behind a user is)
 inline constexpr const char *kRepo = "LegendaryDoors/ionemu";             // GitHub owner/name: releases are checked at api.github.com/repos/<kRepo>/releases/latest
 inline QString webUrl(const QString &path = {}) { return QString("https://github.com/%1%2").arg(kRepo, path); }   // e.g. "/wiki/Finding-The-Games"
 

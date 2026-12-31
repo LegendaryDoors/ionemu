@@ -39,6 +39,7 @@ struct Settings {
     bool showTitles = false;         // title under each cover (the generated cards carry it already)
     QStringList coverTemplates;      // Download Covers... URL templates
     QString coverIndexUrl;           // Download Covers... index JSON (SHA-1 -> URL)
+    QStringList playDamaged;         // SHA-1 of damaged discs the user plays as they are: no repair prompt on start
     bool welcomeShown = false;
     bool checkUpdates = true;        // ask GitHub for a newer release once a day at start
     QString skippedVersion;          // "Skip This Version" in the update dialog

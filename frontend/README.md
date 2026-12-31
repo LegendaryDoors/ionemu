@@ -10,6 +10,7 @@ tagline, folder id and version live in `src/app.h`.
 cmake -S frontend -B frontend/build -G Ninja && cmake --build frontend/build     # Qt 6.5+ Widgets, Multimedia, Network, Svg
 frontend/build/ionemu                                                        # the launcher
 frontend/build/ionemu "path/to/disc.cue"                                     # start a disc directly
+frontend/build/ionemu --batch --fullscreen "path/to/disc.cue"                # from a game launcher: closes when the game stops
 frontend/build/ionemu --help
 ```
 
@@ -57,7 +58,7 @@ in `src/app.h`. Development: `--update-json FILE` shows the dialog for a saved r
 button by itself.
 
 **Damaged discs:** a disc dumped with read errors shows a "!" badge, and starting it offers *Repair... / Play anyway /
-Cancel*. Donors are the disc's own duplicate blocks and your other discs; `<name> (repaired)` is written next to the
+Cancel*; *Play anyway* is remembered per disc (`launcher/play_damaged`), and the right-click menu still repairs. Donors are the disc's own duplicate blocks and your other discs; `<name> (repaired)` is written next to the
 original, which is then hidden from the library.
 
 **Files** (Linux; Qt's standard locations elsewhere): settings `~/.config/ionemu/ionemu.ini`; data

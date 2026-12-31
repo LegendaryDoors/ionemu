@@ -32,7 +32,7 @@ QVariant GameListModel::data(const QModelIndex &index, int role) const {
         switch (index.column()) {
         case ColFile: return QFileInfo(g.path).fileName();
         case ColEntries: return g.entries;
-        case ColStatus: return g.damaged ? QStringLiteral("Damaged (repair offered on start)") : !g.known ? QStringLiteral("Unknown disc") : QStringLiteral("OK");
+        case ColStatus: return g.damaged ? QStringLiteral("Damaged (right-click to repair)") : !g.known ? QStringLiteral("Unknown disc") : QStringLiteral("OK");
         default: return g.title;
         }
     case Qt::TextAlignmentRole: return index.column() == ColEntries ? QVariant(int(Qt::AlignRight | Qt::AlignVCenter)) : QVariant();
@@ -40,7 +40,7 @@ QVariant GameListModel::data(const QModelIndex &index, int role) const {
         QString tip = g.title + "\n" + g.path;
         if (!g.sha1.isEmpty()) tip += "\nSHA-1 " + g.sha1;
         if (!g.known) tip += "\nUnknown disc (not in the identification table)";
-        if (g.damaged) tip += "\nDamaged dump: some sectors were read with errors. Starting it offers a repair.";
+        if (g.damaged) tip += "\nDamaged dump: some sectors were read with errors. Right-click it to try a repair.";
         return tip;
     }
     case PathRole: return g.path;

@@ -23,6 +23,10 @@ Shot shotFor(const QString &sha1, int entries) {
         {"18373e026cabdcb2f1c2f5100cfc6a1ab1f58641", {2, 240, true}},    // SpongeBob (no title card in its intro; Bikini Bottom)
         {"9e3e7a773608492356dbd8cce6fb8ac8246b8176", {2, 120, true}},    // Danny Phantom (repaired)
         {"61fe7ea24c0efffe953406044101775ffc1cabf6", {2, 120, true}},    // Danny Phantom (damaged dump)
+        {"234a2319005f039083169a5c700bd4c4d9dfc075", {2, 150, true}},    // Blue's Room, Dora, Batman, Best of Nickelodeon:
+        {"2282c14ebe782ac52ee4c1ba0273c213f2938371", {2, 400, true}},    // the damaged dumps of the same set
+        {"3d5d8baa18fde629ff650ac20a30c25085af503e", {2, 240, true}},
+        {"c2c30d462aca6686940b072d9701160a43cefebd", {2, 480, false}},
     };
     for (const auto &t : table) if (sha1 == t.sha1) return t.shot;
     return entries >= 2 ? Shot{2, 240, true} : Shot{1, 600, true};

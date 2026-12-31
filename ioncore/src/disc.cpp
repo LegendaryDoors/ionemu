@@ -28,7 +28,44 @@ const Known k_known[] = {                                 // logical-image SHA-1
     // MG0.bin, both 129024 bytes in). It plays the 20,000-frame golden scenario identically to the donor-repaired
     // image, so it is accepted under the same title; Disc::bad_checksums() still reports the damage.
     {"61fe7ea24c0efffe953406044101775ffc1cabf6", "Danny Phantom - Ghosts on the Loose"},
+    // The same set (one .bin per disc) has these, each with 1-3 bad sectors; they match the golden runs too.
+    {"234a2319005f039083169a5c700bd4c4d9dfc075", "Blue's Room - Birthday Party Surprise"},
+    {"2282c14ebe782ac52ee4c1ba0273c213f2938371", "Dora the Explorer - The Great Soccer Ball Adventure"},
+    {"3d5d8baa18fde629ff650ac20a30c25085af503e", "Batman - Shadows of Gotham City"},
+    {"c2c30d462aca6686940b072d9701160a43cefebd", "Best of Nickelodeon"},
 };
+
+// Paths travel as UTF-8 strings. A stream opened with a plain string would use the ANSI code page on Windows, so files
+// are always opened through these.
+fs::path to_path(const std::string &utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+std::string to_utf8(const fs::path &p) { const std::u8string s = p.u8string(); return std::string(s.begin(), s.end()); }
+
+bool valid_utf8(const std::string &s) {
+    for (size_t i = 0; i < s.size();) {
+        const uint8_t c = (uint8_t)s[i];
+        const int more = c < 0x80 ? 0 : c >= 0xC2 && c < 0xE0 ? 1 : c >= 0xE0 && c < 0xF0 ? 2 : c >= 0xF0 && c < 0xF5 ? 3 : -1;
+        if (more < 0 || i + more >= s.size()) return false;
+        for (int k = 1; k <= more; k++) if (((uint8_t)s[i + k] & 0xC0) != 0x80) return false;
+        i += 1 + more;
+    }
+    return true;
+}
+
+// A cue sheet's FILE name, next to the sheet. Older tools wrote Latin-1, which std::filesystem refuses on Windows.
+fs::path cue_file(const fs::path &dir, const std::string &name) {
+    if (valid_utf8(name)) return dir / to_path(name);
+#ifndef _WIN32
+    std::error_code ec;
+    if (fs::exists(dir / name, ec)) return dir / name;    // file names are plain bytes here: maybe exactly these
+#endif
+    std::string u;
+    for (const char ch : name) {
+        const uint8_t c = (uint8_t)ch;
+        if (c < 0x80) u += ch;
+        else { u += (char)(0xC0 | c >> 6); u += (char)(0x80 | (c & 0x3F)); }
+    }
+    return dir / to_path(u);
+}
 
 uint16_t rd16(const uint8_t *p) { return p[0] | p[1] << 8; }
 uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -41,7 +78,7 @@ struct SectorLoc { std::string file; uint64_t offset; uint16_t stored_ck; };
 // The first copy of each sector number wins. Streams in chunks.
 void scan(const std::string &path, std::map<uint32_t, std::vector<uint8_t>> &secs, std::map<uint32_t, bool> &bad,
           std::map<uint32_t, SectorLoc> *locs = nullptr) {
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(to_path(path), std::ios::binary);
     if (!f) return;
     std::vector<uint8_t> buf;
     const size_t READ = 16 << 20;
@@ -80,7 +117,7 @@ void scan(const std::string &path, std::map<uint32_t, std::vector<uint8_t>> &sec
 }
 
 std::string lower_ext(const std::string &p) {
-    std::string e = fs::path(p).extension().string();
+    std::string e = to_utf8(to_path(p).extension());
     std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return (char)std::tolower(c); });
     return e;
 }
@@ -89,11 +126,11 @@ std::string lower_ext(const std::string &p) {
 std::vector<std::string> image_files(const std::string &path, std::string &error) {
     std::vector<std::string> files;
     if (lower_ext(path) == ".cue") {
-        std::ifstream cue(path);
+        std::ifstream cue{to_path(path)};
         std::string line;
         while (std::getline(cue, line)) {
             const size_t a = line.find("FILE \""), b = line.rfind('"');
-            if (a != std::string::npos && b > a + 6) files.push_back((fs::path(path).parent_path() / line.substr(a + 6, b - a - 6)).string());
+            if (a != std::string::npos && b > a + 6) files.push_back(to_utf8(cue_file(to_path(path).parent_path(), line.substr(a + 6, b - a - 6))));
         }
         if (files.empty()) error = "no FILE entries in " + path;
         return files;
@@ -149,29 +186,32 @@ std::string sha1_hex(const uint8_t *data, size_t len) {
 }
 
 // ---------------------------------------------------------------- Disc
-bool Disc::open(const std::string &path) {
+bool Disc::open(const std::string &path) try {
     *this = Disc();
     std::error_code ec;
-    if (fs::is_directory(path, ec)) return open_dir(path);
-    if (!fs::exists(path, ec)) { m_error = "not found: " + path; return false; }
+    if (fs::is_directory(to_path(path), ec)) return open_dir(path);
+    if (!fs::exists(to_path(path), ec)) { m_error = "not found: " + path; return false; }
     std::string err;
     const std::vector<std::string> files = image_files(path, err);   // a cue sheet's FILE entries, or the file itself
     if (files.empty()) { m_error = err; return false; }
     return open_image(files);
+} catch (const std::exception &e) {                       // e.g. out of memory: callers run on threads of their own, where it would end the program
+    m_error = "cannot read " + path + ": " + e.what();
+    return false;
 }
 
 bool Disc::open_dir(const std::string &dir) {             // a directory of extracted programs
     m_from_dir = true;
     std::vector<std::string> names;
     std::error_code ec;
-    for (auto &e : fs::directory_iterator(dir, ec)) {
-        const std::string n = e.path().filename().string();
+    for (auto &e : fs::directory_iterator(to_path(dir), ec)) {
+        const std::string n = to_utf8(e.path().filename());
         if (n.size() > 8 && n.compare(n.size() - 8, 8, ".mem.bin") == 0) names.push_back(n);
     }
     std::sort(names.begin(), names.end());
-    for (auto &n : names) m_entries.push_back({n, (fs::path(dir) / n).string(), 0, 0});
+    for (auto &n : names) m_entries.push_back({n, to_utf8(to_path(dir) / to_path(n)), 0, 0});
     if (m_entries.empty()) { m_error = "no *.mem.bin files in " + dir; return false; }
-    std::ifstream lf(fs::path(dir) / "logical.bin", std::ios::binary);   // for identification, if present
+    std::ifstream lf(to_path(dir) / "logical.bin", std::ios::binary);   // for identification, if present
     if (lf) {
         m_logical.assign(std::istreambuf_iterator<char>(lf), {});
         m_top = (int)(m_logical.size() / BODY) - 1;
@@ -224,7 +264,7 @@ void Disc::identify() {
 // ---------------------------------------------------------------- repair
 // A damaged sector keeps its stored checksum, so a replacement must (1) sum to it and (2) be close to the damaged body:
 // real donors differ in the burst-error bytes (110-204 seen), random 16-bit collisions in ~2000 of 2048.
-RepairReport repair_disc(const std::string &path, const std::vector<std::string> &donors, const std::string &out_dir) {
+RepairReport repair_disc(const std::string &path, const std::vector<std::string> &donors, const std::string &out_dir) try {
     RepairReport rep;
     std::string err;
     const std::vector<std::string> files = image_files(path, err);
@@ -276,28 +316,29 @@ RepairReport repair_disc(const std::string &path, const std::vector<std::string>
         rep.notes.push_back(note);
     }
     rep.repaired = (int)patched.size();
+    if (patched.empty()) { rep.ok = true; return rep; }   // nothing to write: a copy would be the same damaged image
     // the repaired copy: every image file copied with " (repaired)" in its name, bodies patched in place, cue rewritten
     std::error_code ec;
-    fs::create_directories(out_dir, ec);
-    auto renamed = [&](const std::string &f) { const fs::path p(f); return (fs::path(out_dir) / (p.stem().string() + " (repaired)" + p.extension().string())).string(); };
+    fs::create_directories(to_path(out_dir), ec);
+    auto renamed = [&](const std::string &f) { const fs::path p = to_path(f); return to_utf8(to_path(out_dir) / to_path(to_utf8(p.stem()) + " (repaired)" + to_utf8(p.extension()))); };
     for (auto &f : files) {
         const std::string dst = renamed(f);
-        fs::copy_file(f, dst, fs::copy_options::overwrite_existing, ec);
+        fs::copy_file(to_path(f), to_path(dst), fs::copy_options::overwrite_existing, ec);
         if (ec) { rep.error = "cannot write " + dst + ": " + ec.message(); return rep; }
-        std::fstream out(dst, std::ios::binary | std::ios::in | std::ios::out);
+        std::fstream out(to_path(dst), std::ios::binary | std::ios::in | std::ios::out);
         for (auto &[n, body] : patched)
             if (locs[n].file == f) { out.seekp((std::streamoff)(locs[n].offset + 48)); out.write(reinterpret_cast<const char *>(body.data()), BODY); }
         if (!out) { rep.error = "cannot patch " + dst; return rep; }
     }
     if (files.size() == 1 && files[0] == path) rep.output = renamed(path);
     else {                                                // cue sheet: same lines, FILE names pointing at the copies
-        std::ifstream in(path);
+        std::ifstream in{to_path(path)};
         const std::string cue_out = renamed(path);
-        std::ofstream out(cue_out);
+        std::ofstream out{to_path(cue_out)};
         std::string line;
         while (std::getline(in, line)) {
             const size_t a = line.find("FILE \""), b = line.rfind('"');
-            if (a != std::string::npos && b > a + 6) line = line.substr(0, a + 6) + fs::path(renamed(line.substr(a + 6, b - a - 6))).filename().string() + line.substr(b);
+            if (a != std::string::npos && b > a + 6) line = line.substr(0, a + 6) + to_utf8(to_path(renamed(to_utf8(cue_file({}, line.substr(a + 6, b - a - 6))))).filename()) + line.substr(b);
             out << line << "\n";
         }
         rep.output = cue_out;
@@ -311,6 +352,10 @@ RepairReport repair_disc(const std::string &path, const std::vector<std::string>
     for (auto &k : k_known) if (rep.sha1_after == k.sha1) rep.title_after = k.title;
     rep.ok = true;
     return rep;
+} catch (const std::exception &e) {
+    RepairReport rep;
+    rep.error = "cannot repair " + path + ": " + e.what();
+    return rep;
 }
 
 bool Disc::entry_image(int k, std::vector<uint16_t> &words) const {
@@ -318,7 +363,7 @@ bool Disc::entry_image(int k, std::vector<uint16_t> &words) const {
     const Entry &e = m_entries[k - 1];
     std::vector<uint8_t> bytes;
     if (m_from_dir) {
-        std::ifstream f(e.path, std::ios::binary);
+        std::ifstream f(to_path(e.path), std::ios::binary);
         if (!f) return false;
         bytes.assign(std::istreambuf_iterator<char>(f), {});
     } else {

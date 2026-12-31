@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.1 (2026-12-30)
+
+**Windows**
+- Fixed: 0.1.0 crashed on Windows when a disc folder was added, when a game was started and when a window closed. The program and its Qt libraries used two different C runtimes; they now share one, and the release build checks it.
+- **0.1.0 cannot update itself on Windows** (its updater crashes too): download the 0.1.1 zip by hand.
+- Fixed: disc images in folders with accented or non-Latin names could not be opened.
+- Fixed: a `.cue` sheet that is not UTF-8 crashed iONemu.
+- Fixed: `--help` and `--version` printed nothing in a Windows console.
+
+**Starting games from another program**
+- New `--batch` option: iONemu closes when the game stops, as game launchers expect. For example `ionemu --batch --fullscreen "disc.cue"`.
+- The welcome window no longer opens over a game started from the command line.
+
+**Damaged discs**
+- The dumps of Blue's Room, Dora the Explorer, Batman and Best of Nickelodeon with one to three damaged sectors are recognised by name.
+- *Play anyway* is remembered for each disc. Right-click a disc to repair it later.
+- A repair that cannot replace anything no longer writes a full copy of the disc.
+
 ## 0.1.0 (2026-10-28)
 
 The first release, on the console's 20th anniversary.

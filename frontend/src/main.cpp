@@ -1,4 +1,4 @@
-// iONemu entry point. usage: ionemu [disc] [--entry N] [--fullscreen] [--grab FILE --grab-after MS]
+// iONemu entry point. usage: ionemu [disc] [--entry N] [--fullscreen] [--batch] [--grab FILE --grab-after MS]
 #include "app.h"
 #include "camera_source.h"
 #include "cover_generator.h"
@@ -58,10 +58,14 @@ void applyDarkFusion(QApplication &a) {
 
 int main(int argc, char **argv) {
 #ifdef Q_OS_WIN
-    if (AttachConsole(ATTACH_PARENT_PROCESS)) {   // a GUI subsystem exe: show --help/--list-cameras output in the calling console
+    // A GUI subsystem exe: show --help/--list-cameras output in the calling console, unless it goes to a file or a pipe.
+    auto redirected = [](DWORD id) { const DWORD t = GetFileType(GetStdHandle(id)); return t == FILE_TYPE_DISK || t == FILE_TYPE_PIPE; };
+    const bool outRedirected = redirected(STD_OUTPUT_HANDLE), errRedirected = redirected(STD_ERROR_HANDLE);
+    if (outRedirected) setvbuf(stdout, nullptr, _IONBF, 0);   // what is still buffered when --help exits would be lost
+    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
         FILE *f = nullptr;
-        freopen_s(&f, "CONOUT$", "w", stdout);
-        freopen_s(&f, "CONOUT$", "w", stderr);
+        if (!outRedirected) freopen_s(&f, "CONOUT$", "w", stdout);
+        if (!errRedirected) freopen_s(&f, "CONOUT$", "w", stderr);
     }
 #endif
     QApplication a(argc, argv);
@@ -83,6 +87,7 @@ int main(int argc, char **argv) {
     cli.addPositionalArgument("disc", "disc image to start (.cue / .mdx / .bin) or an extracted directory");
     cli.addOption({"entry", "directory entry to boot (default 1)", "N", "1"});
     cli.addOption({"fullscreen", "start in fullscreen"});
+    cli.addOption({"batch", "with a disc: close iONemu when the game stops (for game launchers)"});
     cli.addOption({"add-folder", "add a disc folder and scan it", "DIR"});
     cli.addOption({"list-cameras", "print the camera devices Qt sees and exit"});
     auto addDev = [&cli](QCommandLineOption o) { o.setFlags(QCommandLineOption::HiddenFromHelp); cli.addOption(o); };   // for tests and screenshots
@@ -133,7 +138,10 @@ int main(int argc, char **argv) {
     if (cli.isSet("grab-dialog")) QTimer::singleShot(800, &w, [&] { w.devDialog(cli.value("grab-dialog")); });
     if (cli.isSet("update-json")) QTimer::singleShot(800, &w, [&] { w.devUpdateFromFile(cli.value("update-json"), cli.isSet("update-install")); });
     const QStringList args = cli.positionalArguments();
-    if (!args.isEmpty()) w.startDisc(args.first(), cli.value("entry").toInt());
+    if (!args.isEmpty()) {
+        w.setBatch(cli.isSet("batch"));
+        w.startDisc(args.first(), cli.value("entry").toInt());
+    }
     if (cli.isSet("restart-after") && !args.isEmpty())
         QTimer::singleShot(cli.value("restart-after").toInt(), &w, [&, args] { w.startDisc(args.first(), cli.value("entry").toInt()); });
     if (cli.isSet("grab")) {
@@ -161,6 +169,7 @@ int main(int argc, char **argv) {
 }
 
 #ifdef Q_OS_WIN
-// GUI-subsystem entry point (WIN32_EXECUTABLE) without Qt's entry-point library, which does not link with a UCRT MinGW.
+// GUI-subsystem entry point (WIN32_EXECUTABLE) without Qt's entry-point library. The compiler must use the same C runtime
+// as the Qt binaries (msvcrt for Qt's MinGW builds), or memory freed on the other side corrupts the heap.
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) { return main(__argc, __argv); }
 #endif

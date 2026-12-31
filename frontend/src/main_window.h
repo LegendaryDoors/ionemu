@@ -32,6 +32,7 @@ public:
     ~MainWindow() override;
 
     void startDisc(const QString &path, int entry = 1);
+    void setBatch(bool on) { m_batch = on; }   // --batch: close the program when the game stops
     void addFolder(const QString &folder);
     void setFullscreen(bool on);
     bool gameRunning() const;
@@ -69,6 +70,7 @@ private:
     void startSelected(int entry = 1);
     bool offerRepair(const GameEntry &g, int entry);   // damaged disc: Repair / Play anyway / Cancel; true = handled
     void repairDisc(const GameEntry &g, int entryAfter);
+    void playDamaged(const GameEntry &g, int entry);   // "Play anyway": start it, and do not ask again for this disc
     void startFromEntryDialog();
     void togglePause();
     void resetGame();
@@ -104,6 +106,7 @@ private:
     QPointer<Scanner> m_scanner;
     QPointer<SettingsDialog> m_dialog;
     bool m_repairing = false;
+    bool m_batch = false, m_discStarted = false, m_emuFailed = false;
 
     QStackedWidget *m_pages = nullptr;
     QListView *m_grid = nullptr;

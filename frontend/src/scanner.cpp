@@ -32,7 +32,9 @@ static QSet<QString> cueReferences(const QString &cuePath) {
     static const QRegularExpression re(R"re(^\s*FILE\s+"?([^"]+?)"?\s+\w+\s*$)re", QRegularExpression::CaseInsensitiveOption);
     const QDir dir = QFileInfo(cuePath).dir();
     while (!f.atEnd()) {
-        const QString line = QString::fromUtf8(f.readLine()).trimmed();
+        const QByteArray raw = f.readLine();
+        QString line = QString::fromUtf8(raw).trimmed();
+        if (line.contains(QChar::ReplacementCharacter)) line = QString::fromLatin1(raw).trimmed();   // an older, non-UTF-8 sheet (as the core reads it)
         const auto m = re.match(line);
         if (m.hasMatch()) refs.insert(QFileInfo(dir, m.captured(1)).absoluteFilePath());
     }

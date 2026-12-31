@@ -1,5 +1,5 @@
 # Cross-compiling iONemu for Windows from Linux with MinGW-w64 (used through Qt's own qt.toolchain.cmake as the
-# chain-loaded toolchain, see release/build_windows.sh).
+# chain-loaded toolchain, see release/build_windows.sh). The MinGW must use the same C runtime as the Qt binaries (msvcrt).
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
 set(TRIPLE x86_64-w64-mingw32)

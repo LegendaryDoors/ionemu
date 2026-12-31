@@ -38,6 +38,8 @@ You need images of your own iON discs: a `.cue` with its `.bin` tracks, or an `.
 3. **Double-click a cover.** The games react to movement, so wave at things. With the mouse, move it or hold the left
    button. Esc opens the menu.
 
+Game launchers can start a disc with `ionemu --batch --fullscreen "disc.cue"`; `--batch` closes iONemu when the game stops.
+
 A disc that was dumped with read errors shows a "!" badge; iONemu can repair it from your other discs.
 
 To a computer an iON disc is an audio CD. Any tool that writes a raw `.bin` of every track with a `.cue` sheet, the

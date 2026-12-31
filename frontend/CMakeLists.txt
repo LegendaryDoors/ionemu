@@ -3,7 +3,7 @@
 # No SDL here: Qt Widgets for the UI, Qt Multimedia for audio and the webcam. The core is pulled in as a
 # subdirectory; its command-line tools and tests stay in ioncore/build.
 cmake_minimum_required(VERSION 3.21)
-project(ionemu VERSION 0.1.0 LANGUAGES CXX)
+project(ionemu VERSION 0.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,7 +59,7 @@ else()
 endif()
 set_target_properties(ionemu PROPERTIES
   WIN32_EXECUTABLE TRUE
-  qt_no_entrypoint TRUE   # main.cpp provides WinMain: Qt's MinGW entry-point library expects the msvcrt runtime, a UCRT cross toolchain has no __imp___argc
+  qt_no_entrypoint TRUE   # main.cpp provides WinMain
   MACOSX_BUNDLE TRUE
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in   # NSCameraUsageDescription: macOS kills apps that open a camera without it
   MACOSX_BUNDLE_GUI_IDENTIFIER org.ionemu.ionemu
