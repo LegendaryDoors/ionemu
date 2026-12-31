@@ -61,7 +61,10 @@ jobs:
       - name: Test
         shell: bash
         run: ctest --test-dir build/ioncore --output-on-failure --timeout 300
-      - name: Run the launcher (offscreen, on the synthetic disc the tests leave behind)
+      - name: Deploy the Qt runtime next to the executable
+        shell: bash
+        run: windeployqt --release --no-translations build/frontend/ionemu.exe
+      - name: Run the deployed launcher (offscreen, on the synthetic disc the tests leave behind)
         shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
@@ -73,16 +76,13 @@ jobs:
           timeout 60 build/frontend/ionemu.exe --add-folder "$disc" --grab library.png --grab-after 5000
           timeout 60 build/frontend/ionemu.exe "$disc/Test Disc.cue" --grab game.png --grab-after 4000
           test -s welcome.png && test -s library.png && test -s game.png
-      - name: Deploy the Qt runtime next to the executable
-        shell: bash
-        run: windeployqt --release --no-translations build/frontend/ionemu.exe
       - uses: actions/upload-artifact@v4
         with:
           name: ionemu-windows
           path: build/frontend
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: jurplel/install-qt-action@v4
