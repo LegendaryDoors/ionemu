@@ -53,6 +53,8 @@ CMake 3.21 or newer, a C++20 compiler, Qt 6.5 or newer and Ninja:
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ```
 
+On Linux with PipeWire, avoid Qt 6.10: its audio code can crash when a program starts or closes.
+
 `ioncore/README.md` and `frontend/README.md` describe the code.
 
 ## Thanks

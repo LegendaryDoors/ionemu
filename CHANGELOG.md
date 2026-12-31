@@ -9,6 +9,9 @@
 - Fixed: a `.cue` sheet that is not UTF-8 crashed iONemu.
 - Fixed: `--help` and `--version` printed nothing in a Windows console.
 
+**Linux**
+- Fixed: iONemu could crash when it started or closed on systems with PipeWire. The cause was a bug in Qt 6.10; the AppImage now comes with Qt 6.12.
+
 **Starting games from another program**
 - New `--batch` option: iONemu closes when the game stops, as game launchers expect. For example `ionemu --batch --fullscreen "disc.cue"`.
 - The welcome window no longer opens over a game started from the command line.
