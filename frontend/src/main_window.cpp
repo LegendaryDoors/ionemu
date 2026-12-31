@@ -94,7 +94,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     // The daily update check, a few seconds after the window is up so it never delays the start.
     if (m_settings.checkUpdates) {
         const QDateTime last = QDateTime::fromString(m_settings.lastUpdateCheck, Qt::ISODate);
-        if (!last.isValid() || last.secsTo(QDateTime::currentDateTime()) > 20 * 3600) QTimer::singleShot(4000, this, [this] { checkForUpdates(false); });
+        if (!last.isValid() || last.secsTo(QDateTime::currentDateTime()) > 20 * 3600) QTimer::singleShot(4000, this, [this] { if (!m_batch) checkForUpdates(false); });   // a game launcher waits for the process to end: nothing may keep it alive
     }
 }
 

@@ -13,7 +13,7 @@
 - Fixed: iONemu could crash when it started or closed on systems with PipeWire. The cause was a bug in Qt 6.10; the AppImage now comes with Qt 6.12.
 
 **Starting games from another program**
-- New `--batch` option: iONemu closes when the game stops, as game launchers expect. For example `ionemu --batch --fullscreen "disc.cue"`.
+- New `--batch` option: iONemu closes when the game stops, as game launchers expect, and does not check for updates. For example `ionemu --batch --fullscreen "disc.cue"`.
 - The welcome window no longer opens over a game started from the command line.
 - Enter works on every button of the Esc menu, so *Stop* can be reached with the arrow keys alone.
 
