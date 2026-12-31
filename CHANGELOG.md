@@ -15,6 +15,7 @@
 **Starting games from another program**
 - New `--batch` option: iONemu closes when the game stops, as game launchers expect. For example `ionemu --batch --fullscreen "disc.cue"`.
 - The welcome window no longer opens over a game started from the command line.
+- Enter works on every button of the Esc menu, so *Stop* can be reached with the arrow keys alone.
 
 **Damaged discs**
 - The dumps of Blue's Room, Dora the Explorer, Batman and Best of Nickelodeon with one to three damaged sectors are recognised by name.

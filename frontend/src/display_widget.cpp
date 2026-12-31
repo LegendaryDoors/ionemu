@@ -27,7 +27,10 @@ PauseMenu::PauseMenu(QWidget *parent) : QWidget(parent) {
     m_reset = new QPushButton("Reset", panel);
     m_fullscreen = new QPushButton("Fullscreen", panel);
     m_stop = new QPushButton("Stop", panel);
-    for (QPushButton *b : {m_resume, m_reset, m_fullscreen, m_stop}) v->addWidget(b);
+    for (QPushButton *b : {m_resume, m_reset, m_fullscreen, m_stop}) {
+        v->addWidget(b);
+        b->setAutoDefault(true);                   // outside a dialog, Enter presses only a default button; Space alone is not enough for a menu
+    }
     m_resume->setDefault(true);
     auto *grid = new QGridLayout(this);
     grid->setContentsMargins(0, 0, 0, 0);
